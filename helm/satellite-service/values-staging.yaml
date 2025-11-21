@@ -1,0 +1,14 @@
+# Staging environment overrides
+replicaCount: 2
+
+resources:
+  limits:
+    cpu: 200m
+    memory: 256Mi
+  requests:
+    cpu: 100m
+    memory: 128Mi
+
+cronjob:
+  schedule: "*/2 * * * *"  # Every 2 minutes
+

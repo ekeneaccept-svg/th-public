@@ -1,0 +1,15 @@
+# Development environment overrides
+replicaCount: 1
+
+resources:
+  limits:
+    cpu: 100m
+    memory: 128Mi
+  requests:
+    cpu: 50m
+    memory: 64Mi
+
+# More frequent checks in dev for testing
+cronjob:
+  schedule: "*/1 * * * *"  # Every 1 minute in dev
+

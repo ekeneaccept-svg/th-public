@@ -1,0 +1,83 @@
+{{- if .Values.cronjob.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "satellite-service.fullname" . }}-status-monitor
+  labels:
+    {{- include "satellite-service.labels" . | nindent 4 }}
+    app.kubernetes.io/component: cronjob
+spec:
+  schedule: {{ .Values.cronjob.schedule | quote }}
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    metadata:
+      labels:
+        {{- include "satellite-service.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: cronjob
+    spec:
+      template:
+        metadata:
+          labels:
+            {{- include "satellite-service.selectorLabels" . | nindent 12 }}
+            app.kubernetes.io/component: cronjob
+        spec:
+          restartPolicy: OnFailure
+          containers:
+          - name: status-checker
+            image: "{{ .Values.cronjob.image.repository }}:{{ .Values.cronjob.image.tag }}"
+            imagePullPolicy: IfNotPresent
+            command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              echo "=== Satellite Status Check - $(date) ==="
+              echo "Querying satellite service at: http://{{ include "satellite-service.fullname" . }}:{{ .Values.service.port }}/satellite/status"
+              
+              # Fetch the status
+              RESPONSE=$(curl -s -w "\nHTTP_STATUS:%{http_code}" http://{{ include "satellite-service.fullname" . }}:{{ .Values.service.port }}/satellite/status)
+              HTTP_BODY=$(echo "$RESPONSE" | sed -e 's/HTTP_STATUS\:.*//g')
+              HTTP_STATUS=$(echo "$RESPONSE" | tr -d '\n' | sed -e 's/.*HTTP_STATUS://')
+              
+              echo "HTTP Status: $HTTP_STATUS"
+              echo "Response: $HTTP_BODY"
+              
+              # Check if request was successful
+              if [ "$HTTP_STATUS" -ne 200 ]; then
+                echo "❌ ERROR: Service returned status $HTTP_STATUS"
+                exit 1
+              fi
+              
+              # Parse and analyze mirror statuses
+              echo ""
+              echo "=== Mirror Status Analysis ==="
+              
+              # Count different statuses
+              OPERATIONAL=$(echo "$HTTP_BODY" | grep -o "Operational" | wc -l | tr -d ' ')
+              OFFLINE=$(echo "$HTTP_BODY" | grep -o "Offline" | wc -l | tr -d ' ')
+              RECALIBRATING=$(echo "$HTTP_BODY" | grep -o "Recalibration" | wc -l | tr -d ' ')
+              
+              echo "Operational: $OPERATIONAL"
+              echo "Recalibrating: $RECALIBRATING"
+              echo "Offline: $OFFLINE"
+              echo ""
+              
+              # Determine overall health
+              if [ "$OFFLINE" -gt 0 ]; then
+                echo "⚠️  UNHEALTHY: $OFFLINE mirror(s) are offline"
+                echo "Status: DEGRADED"
+              elif [ "$RECALIBRATING" -gt 0 ]; then
+                echo "⚡ WARNING: $RECALIBRATING mirror(s) recalibrating"
+                echo "Status: PARTIALLY_OPERATIONAL"
+              else
+                echo "✅ HEALTHY: All mirrors operational"
+                echo "Status: FULLY_OPERATIONAL"
+              fi
+              
+              echo "=== Check Complete ==="
+            resources:
+              {{- toYaml .Values.cronjob.resources | nindent 14 }}
+{{- end }}
+

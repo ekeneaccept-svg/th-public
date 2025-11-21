@@ -1,0 +1,13 @@
+apiVersion: v2
+name: satellite-service
+description: A Helm chart for the Satellite Service that provides Hubble satellite data
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - satellite
+  - monitoring
+  - hubble
+maintainers:
+  - name: DevOps Team
+

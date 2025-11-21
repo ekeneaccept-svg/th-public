@@ -1,0 +1,96 @@
+replicaCount: 2
+
+image:
+  repository: satellite-server
+  pullPolicy: IfNotPresent
+  tag: "arm64"
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# Satellite service configuration
+satellite:
+  name: "Hubble"
+  destination: "Earth"
+
+serviceAccount:
+  create: false
+  annotations: {}
+  name: ""
+
+service:
+  type: ClusterIP
+  port: 8080
+  targetPort: 8080
+
+ingress:
+  enabled: false
+
+resources:
+  limits:
+    cpu: 200m
+    memory: 256Mi
+  requests:
+    cpu: 100m
+    memory: 128Mi
+
+autoscaling:
+  enabled: false
+
+# CronJob for satellite status monitoring
+cronjob:
+  enabled: true
+  schedule: "*/2 * * * *"  # Every 2 minutes
+  image:
+    repository: curlimages/curl
+    tag: "8.5.0"
+  resources:
+    limits:
+      cpu: 50m
+      memory: 64Mi
+    requests:
+      cpu: 10m
+      memory: 32Mi
+
+# Pod configuration
+podAnnotations: {}
+podSecurityContext: {}
+securityContext: {}
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Environment-specific overrides
+environments:
+  dev:
+    replicaCount: 1
+    resources:
+      limits:
+        cpu: 100m
+        memory: 128Mi
+      requests:
+        cpu: 50m
+        memory: 64Mi
+  
+  staging:
+    replicaCount: 2
+    resources:
+      limits:
+        cpu: 200m
+        memory: 256Mi
+      requests:
+        cpu: 100m
+        memory: 128Mi
+  
+  prod:
+    replicaCount: 3
+    resources:
+      limits:
+        cpu: 500m
+        memory: 512Mi
+      requests:
+        cpu: 250m
+        memory: 256Mi
+
